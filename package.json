@@ -4,8 +4,10 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "build": "npm install --prefix backend && npm install --prefix frontend && npm run build --prefix frontend",
-    "start": "npm run start --prefix backend"
+    "build": "npm install --prefix BE && npm install --prefix FE && npm run build --prefix FE",
+    "start": "npm run start --prefix BE",
+    "dev:be": "npm run dev --prefix BE",
+    "dev:fe": "npm run dev --prefix FE"
   },
   "keywords": [],
   "author": "",
