@@ -1,33 +1,59 @@
 import jwt from "jsonwebtoken";
-import User from "../models/user.model.js";
+import { supabase } from "../lib/db.js";
 
-export const protectRoute = async (req, res, next) => {
+export const protectRoute = async (c, next) => {
   try {
-    const token = req.cookies.jwt;
+    const cookieHeader = c.req.header("Cookie");
+    let token = null;
+
+    if (cookieHeader) {
+      const cookies = cookieHeader.split(";").reduce((acc, cookie) => {
+        const [key, value] = cookie.trim().split("=");
+        acc[key] = value;
+        return acc;
+      }, {});
+      token = cookies.jwt;
+    }
 
     if (!token) {
-      return res
-        .status(401)
-        .json({ message: "Unauthorized - No Token Provided" });
+      return c.json(
+        { message: "Unauthorized - No Token Provided" },
+        401
+      );
     }
 
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
 
     if (!decoded) {
-      return res.status(401).json({ message: "Unauthorized - Invalid Token" });
+      return c.json(
+        { message: "Unauthorized - Invalid Token" },
+        401
+      );
     }
 
-    const user = await User.findById(decoded.userId).select("-password");
+    const { data: user, error } = await supabase
+      .from("users")
+      .select("*")
+      .eq("id", decoded.userId)
+      .single();
 
-    if (!user) {
-      return res.status(404).json({ message: "User not found" });
+    if (error || !user) {
+      return c.json({ message: "User not found" }, 404);
     }
 
-    req.user = user;
+    // Set user in context (transform to match frontend expected format)
+    c.set("user", {
+      _id: user.id,
+      fullName: user.full_name,
+      email: user.email,
+      profilePic: user.avatar_url,
+      createdAt: user.created_at,
+      updatedAt: user.updated_at,
+    });
 
-    next();
+    await next();
   } catch (error) {
     console.log("Error in protectRoute middleware: ", error.message);
-    res.status(500).json({ message: "Internal server error" });
+    return c.json({ message: "Internal server error" }, 500);
   }
 };

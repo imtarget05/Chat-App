@@ -1,13 +1,12 @@
-import express from "express";
-import http from "http";
 import { Server } from "socket.io";
+import { createServer } from "http";
 
-const app = express();
-const server = http.createServer(app);
+const httpServer = createServer();
 
-const io = new Server(server, {
+const io = new Server(httpServer, {
   cors: {
     origin: ["http://localhost:5173"],
+    credentials: true,
   },
 });
 
@@ -34,4 +33,4 @@ io.on("connection", (socket) => {
   });
 });
 
-export { app, io, server };
+export { io, httpServer };

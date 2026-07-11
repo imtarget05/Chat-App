@@ -7,6 +7,8 @@
 
 # env files
 **/.env
+**/.env.local
+**/.env.production
 
 # logs
 npm-debug.log*
@@ -16,3 +18,10 @@ yarn-error.log*
 # OS / editor
 .DS_Store
 .vscode/
+
+# IDE
+*.swp
+*.swo
+
+# Supabase schema (reference)
+!BE/supabase-schema.sql

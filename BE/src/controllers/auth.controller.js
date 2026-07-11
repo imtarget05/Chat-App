@@ -1,118 +1,163 @@
-import bcrypt from "bcryptjs";
+import { OAuth2Client } from "google-auth-library";
+import { supabase } from "../lib/db.js";
 import { generateToken } from "../lib/utils.js";
 import cloudinary from "../lib/cloudinary.js";
-import User from "../models/user.model.js";
-export const signup = async (req, res) => {
-  const { fullName, email, password } = req.body;
+
+const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
+
+export const googleAuth = async (c) => {
   try {
-    if (!fullName || !email || !password) {
-      return res.status(400).json({ message: "All fields are required" });
+    const { credential } = await c.req.json();
+
+    if (!credential) {
+      return c.json({ message: "Google credential is required" }, 400);
     }
 
-    if (password.length < 6) {
-      return res
-        .status(400)
-        .json({ message: "Password must be at least 6 characters" });
-    }
-    const user = await User.findOne({ email });
+    // Verify Google ID token
+    const ticket = await googleClient.verifyIdToken({
+      idToken: credential,
+      audience: process.env.GOOGLE_CLIENT_ID,
+    });
 
-    if (user) return res.status(400).json({ message: "Email already exists" });
-
-    const salt = await bcrypt.genSalt(10);
-    const hashedPassword = await bcrypt.hash(password, salt);
-
-    const newUser = new User({
-      fullName,
+    const payload = ticket.getPayload();
+    const {
+      sub: googleId,
       email,
-      password: hashedPassword,
-    });
+      name,
+      picture,
+    } = payload;
 
-    if (newUser) {
-      // generate jwt token here
-      generateToken(newUser._id, res);
-      await newUser.save();
-
-      res.status(201).json({
-        _id: newUser._id,
-        fullName: newUser.fullName,
-        email: newUser.email,
-        profilePic: newUser.profilePic,
-      });
-    } else {
-      res.status(400).json({ message: "Invalid user data" });
+    if (!email) {
+      return c.json({ message: "Email is required from Google" }, 400);
     }
-  } catch (error) {
-    console.log("Error is signup controller", error.message);
-    res.status(500).json({ message: "Internal Server Error" });
-  }
-};
 
-export const login = async (req, res) => {
-  const { email, password } = req.body;
-  try {
-    const user = await User.findOne({ email });
+    // Check if user exists by google_id
+    let { data: user, error: findError } = await supabase
+      .from("users")
+      .select("*")
+      .eq("google_id", googleId)
+      .single();
 
+    // If not found by google_id, check by email
     if (!user) {
-      return res.status(400).json({ message: "Invalid credentials" });
+      const { data: emailUser } = await supabase
+        .from("users")
+        .select("*")
+        .eq("email", email)
+        .single();
+
+      if (emailUser) {
+        // Update existing user with google_id
+        const { data: updatedUser, error: updateError } = await supabase
+          .from("users")
+          .update({
+            google_id: googleId,
+            full_name: name,
+            avatar_url: picture || emailUser.avatar_url,
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", emailUser.id)
+          .select()
+          .single();
+
+        if (updateError) {
+          console.error("Error updating user with google_id:", updateError);
+          return c.json({ message: "Internal Server Error" }, 500);
+        }
+        user = updatedUser;
+      } else {
+        // Create new user
+        const { data: newUser, error: createError } = await supabase
+          .from("users")
+          .insert({
+            email,
+            full_name: name,
+            avatar_url: picture || "",
+            google_id: googleId,
+          })
+          .select()
+          .single();
+
+        if (createError) {
+          console.error("Error creating user:", createError);
+          return c.json({ message: "Internal Server Error" }, 500);
+        }
+        user = newUser;
+      }
     }
 
-    const isPasswordCorrect = await bcrypt.compare(password, user.password);
-    if (!isPasswordCorrect) {
-      return res.status(400).json({ message: "Invalid credentials" });
-    }
+    // Generate JWT token
+    generateToken(user.id, c);
 
-    generateToken(user._id, res);
-
-    res.status(200).json({
-      _id: user._id,
-      fullName: user.fullName,
+    return c.json({
+      _id: user.id,
+      fullName: user.full_name,
       email: user.email,
-      profilePic: user.profilePic,
-    });
+      profilePic: user.avatar_url,
+    }, 201);
   } catch (error) {
-    console.log("Error in login controller", error.message);
-    res.status(500).json({ message: "Internal Server Error" });
+    console.log("Error in googleAuth controller:", error.message);
+    return c.json({ message: "Internal Server Error" }, 500);
   }
 };
 
-export const logout = (req, res) => {
+export const logout = (c) => {
   try {
-    res.cookie("jwt", "", { maxAge: 0 });
-    res.status(200).json({ message: "Logged out successfully" });
+    c.header(
+      "Set-Cookie",
+      `jwt=; Max-Age=0; HttpOnly; SameSite=Strict; Path=/`
+    );
+    return c.json({ message: "Logged out successfully" });
   } catch (error) {
-    console.log("Error in logout controller", error.message);
-    res.status(500).json({ message: "Internal Server Error" });
+    console.log("Error in logout controller:", error.message);
+    return c.json({ message: "Internal Server Error" }, 500);
   }
 };
 
-export const updateProfile = async (req, res) => {
+export const updateProfile = async (c) => {
   try {
-    const { profilePic } = req.body;
-    const userId = req.user._id;
+    const { profilePic } = await c.req.json();
+    const userId = c.get("user")._id;
 
     if (!profilePic) {
-      return res.status(400).json({ message: "Profile pic is required" });
+      return c.json({ message: "Profile pic is required" }, 400);
     }
 
     const uploadResponse = await cloudinary.uploader.upload(profilePic);
-    const updatedUser = await User.findByIdAndUpdate(
-      userId,
-      { profilePic: uploadResponse.secure_url },
-      { new: true }
-    );
 
-    res.status(200).json(updatedUser);
+    const { data: updatedUser, error } = await supabase
+      .from("users")
+      .update({
+        avatar_url: uploadResponse.secure_url,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", userId)
+      .select()
+      .single();
+
+    if (error) {
+      console.error("Error updating profile:", error);
+      return c.json({ message: "Internal server error" }, 500);
+    }
+
+    return c.json({
+      _id: updatedUser.id,
+      fullName: updatedUser.full_name,
+      email: updatedUser.email,
+      profilePic: updatedUser.avatar_url,
+    });
   } catch (error) {
     console.log("error in update profile:", error);
-    res.status(500).json({ message: "Internal server error" });
+    return c.json({ message: "Internal server error" }, 500);
   }
 };
 
-export const checkAuth = (req, res) => {
+export const checkAuth = (c) => {
   try {
-    res.status(200).json(req.user);
+    const user = c.get("user");
+    return c.json(user);
   } catch (error) {
-    console.log("Error in checkAuth controller", error.message);
-    res.status(500).json({ message: "Internal Server Error" });
+    console.log("Error in checkAuth controller:", error.message);
+    return c.json({ message: "Internal Server Error" }, 500);
   }
 };

@@ -1,16 +1,15 @@
-import express from "express";
+import { Hono } from "hono";
 import {
   checkAuth,
-  login,
+  googleAuth,
   logout,
-  signup,
   updateProfile,
 } from "../controllers/auth.controller.js";
 import { protectRoute } from "../middleware/auth.middleware.js";
-const router = express.Router();
 
-router.post("/signup", signup);
-router.post("/login", login);
+const router = new Hono();
+
+router.post("/google", googleAuth);
 router.post("/logout", logout);
 
 router.put("/update-profile", protectRoute, updateProfile);

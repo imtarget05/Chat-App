@@ -1,15 +1,19 @@
-import mongoose from "mongoose";
+import { createClient } from "@supabase/supabase-js";
 
-export const connectDB = async () => {
+const supabaseUrl = process.env.SUPABASE_URL;
+const supabaseKey = process.env.SUPABASE_SERVICE_KEY;
+
+if (!supabaseUrl || !supabaseKey) {
+  console.error("❌ Missing SUPABASE_URL or SUPABASE_SERVICE_KEY environment variables");
+}
+
+export const supabase = createClient(supabaseUrl, supabaseKey);
+
+export const connectDB = () => {
   try {
-    if (!process.env.MONGODB_URI) {
-      throw new Error("MONGODB_URI is not defined in environment variables");
-    }
-
-    const conn = await mongoose.connect(process.env.MONGODB_URI);
-    console.log(`✅ MongoDB connected: ${conn.connection.host}`);
+    console.log(`✅ Supabase connected: ${supabaseUrl}`);
   } catch (error) {
-    console.error("❌ MongoDB connection error:", error.message);
+    console.error("❌ Supabase connection error:", error.message);
     process.exit(1);
   }
 };

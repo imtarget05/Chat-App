@@ -1,5 +1,6 @@
 import jwt from "jsonwebtoken";
-export const generateToken = (userId, res) => {
+
+export const generateToken = (userId, c) => {
   try {
     if (!process.env.JWT_SECRET) {
       throw new Error("JWT_SECRET is not defined");
@@ -9,12 +10,12 @@ export const generateToken = (userId, res) => {
       expiresIn: "7d",
     });
 
-    res.cookie("jwt", token, {
-      maxAge: 7 * 24 * 60 * 60 * 1000, //MS
-      httpOnly: true, //prevent XSS attacks cross-site scripting attacks
-      sameSite: "strict", //CSRF attacks cross-site request forgery attacks
-      secure: process.env.NODE_ENV !== "development",
-    });
+    // Set cookie using Hono's setCookie-like approach
+    c.header(
+      "Set-Cookie",
+      `jwt=${token}; Max-Age=${7 * 24 * 60 * 60}; HttpOnly; SameSite=Strict; Path=/`
+    );
+
     return token;
   } catch (error) {
     console.log("Error in generateToken:", error.message);
