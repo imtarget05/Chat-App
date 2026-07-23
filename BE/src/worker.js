@@ -80,7 +80,7 @@ async function googleAuth(c) {
 
       if (emailUser) {
         // Update existing user
-        const { data: updatedUser } = await db
+        const { data: updatedUser, error: updateError } = await db
           .from("users")
           .update({
             google_id: googleId,
@@ -91,10 +91,15 @@ async function googleAuth(c) {
           .eq("id", emailUser.id)
           .select()
           .single();
+
+        if (updateError || !updatedUser) {
+          console.error("Error updating user:", updateError);
+          return c.json({ message: "Internal Server Error" }, 500);
+        }
         user = updatedUser;
       } else {
         // Create new user
-        const { data: newUser } = await db
+        const { data: newUser, error: createError } = await db
           .from("users")
           .insert({
             email,
@@ -104,6 +109,11 @@ async function googleAuth(c) {
           })
           .select()
           .single();
+
+        if (createError || !newUser) {
+          console.error("Error creating user:", createError);
+          return c.json({ message: "Internal Server Error" }, 500);
+        }
         user = newUser;
       }
     }

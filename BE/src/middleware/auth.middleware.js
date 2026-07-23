@@ -3,16 +3,11 @@ import { supabase } from "../lib/db.js";
 
 export const protectRoute = async (c, next) => {
   try {
-    const cookieHeader = c.req.header("Cookie");
+    const authHeader = c.req.header("Authorization");
     let token = null;
 
-    if (cookieHeader) {
-      const cookies = cookieHeader.split(";").reduce((acc, cookie) => {
-        const [key, value] = cookie.trim().split("=");
-        acc[key] = value;
-        return acc;
-      }, {});
-      token = cookies.jwt;
+    if (authHeader && authHeader.startsWith("Bearer ")) {
+      token = authHeader.substring(7);
     }
 
     if (!token) {

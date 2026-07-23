@@ -87,13 +87,14 @@ export const googleAuth = async (c) => {
     }
 
     // Generate JWT token
-    generateToken(user.id, c);
+    const token = generateToken(user.id, c);
 
     return c.json({
       _id: user.id,
       fullName: user.full_name,
       email: user.email,
       profilePic: user.avatar_url,
+      token,
     }, 201);
   } catch (error) {
     console.log("Error in googleAuth controller:", error.message);

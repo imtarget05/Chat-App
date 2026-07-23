@@ -9,6 +9,7 @@ CREATE TABLE IF NOT EXISTS users (
   full_name     TEXT NOT NULL,
   avatar_url    TEXT DEFAULT '',
   google_id     TEXT UNIQUE NOT NULL,
+  last_seen     TIMESTAMPTZ,
   created_at    TIMESTAMPTZ DEFAULT NOW(),
   updated_at    TIMESTAMPTZ DEFAULT NOW()
 );
