@@ -38,6 +38,9 @@ trade-offs and limitations.
 
 1. Copy `BE/.env.example` to `BE/.env` and configure Supabase, JWT, Google OAuth,
    and Cloudinary credentials locally. Never commit `.env`.
+   The Node API fails closed at startup unless every required variable is
+   present, contains no sample placeholders, and `JWT_SECRET` is at least 32
+   characters.
 2. Apply [`BE/migrations/20270101_message_idempotency.sql`](BE/migrations/20270101_message_idempotency.sql)
    to the existing Supabase database before deploying the updated API.
 3. Start the Node API from `BE/` with `npm install` and `npm run dev`.
@@ -52,10 +55,10 @@ Configure its secrets with Wrangler; do not put production credentials in
 
 ## Verification
 
-From `BE/`, run `npm test` for the focused payload-validation and socket-token
-tests. The Node API and Cloudflare Worker share message validation and
-idempotency behavior. Tests do not require database, Cloudinary, Google, or
-Cloudflare credentials.
+From `BE/`, run `npm test` for fail-closed configuration,
+payload-validation, and socket-token tests. The Node API and Cloudflare Worker
+share message validation and idempotency behavior. Tests use synthetic values
+and do not require database, Cloudinary, Google, or Cloudflare credentials.
 
 ## Limitations and security notes
 
@@ -69,9 +72,11 @@ Cloudflare credentials.
   transactional.
 - Existing JWTs are still stored by the frontend in `localStorage`; migrating
   the existing auth contract to cookie-only sessions is outside this change.
-- A previously tracked local environment file was removed from the current
-  branch and the example values were replaced with placeholders. Git history
-  was not rewritten. Rotate any credentials that were ever committed.
+- `BE/.env` is ignored by Git and is absent from the current topic-tip tree.
+  The sample file contains placeholders only. Existing remote `main` history
+  still contains a previously tracked environment file; this branch does not
+  rewrite history. Credentials that were committed must be rotated through
+  their provider and removed from history in an authorized follow-up.
 - No production deployment, paid service, or copyrighted media was used.
 
 ## Attribution

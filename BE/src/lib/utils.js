@@ -1,12 +1,11 @@
 import jwt from "jsonwebtoken";
+import { getConfig } from "../config.js";
+
+const config = getConfig();
 
 export const generateToken = (userId, c) => {
   try {
-    if (!process.env.JWT_SECRET) {
-      throw new Error("JWT_SECRET is not defined");
-    }
-
-    const token = jwt.sign({ userId }, process.env.JWT_SECRET, {
+    const token = jwt.sign({ userId }, config.jwtSecret, {
       expiresIn: "7d",
     });
 

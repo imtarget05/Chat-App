@@ -1,19 +1,20 @@
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { getRequestListener } from "@hono/node-server";
-import "dotenv/config";
+import { getConfig } from "./config.js";
 import { connectDB } from "./lib/db.js";
 import { httpServer } from "./lib/socket.js";
 import authRoutes from "./routes/auth.route.js";
 import messageRoutes from "./routes/message.route.js";
 
+const config = getConfig();
 const app = new Hono();
 
 // CORS
 app.use(
   "/*",
   cors({
-    origin: [process.env.FRONTEND_ORIGIN || "http://localhost:5173"],
+    origin: [config.frontendOrigin],
     credentials: true,
   })
 );
@@ -25,7 +26,7 @@ app.route("/api/message", messageRoutes);
 // Health check
 app.get("/", (c) => c.json({ status: "ok" }));
 
-const PORT = process.env.PORT || 5001;
+const PORT = config.port;
 
 connectDB();
 

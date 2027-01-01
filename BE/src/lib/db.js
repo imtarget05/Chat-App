@@ -1,17 +1,16 @@
 import { createClient } from "@supabase/supabase-js";
+import { getConfig } from "../config.js";
 
-const supabaseUrl = process.env.SUPABASE_URL;
-const supabaseKey = process.env.SUPABASE_SERVICE_KEY;
+const config = getConfig();
 
-if (!supabaseUrl || !supabaseKey) {
-  console.error("❌ Missing SUPABASE_URL or SUPABASE_SERVICE_KEY environment variables");
-}
-
-export const supabase = createClient(supabaseUrl, supabaseKey);
+export const supabase = createClient(
+  config.supabaseUrl,
+  config.supabaseServiceKey,
+);
 
 export const connectDB = () => {
   try {
-    console.log(`✅ Supabase connected: ${supabaseUrl}`);
+    console.log("✅ Supabase configuration loaded");
   } catch (error) {
     console.error("❌ Supabase connection error:", error.message);
     process.exit(1);

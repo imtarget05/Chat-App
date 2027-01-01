@@ -1,12 +1,15 @@
 import { Server } from "socket.io";
 import { createServer } from "http";
+import { getConfig } from "../config.js";
+
+const config = getConfig();
 import { getSocketUserId } from "./socket-auth.js";
 
 const httpServer = createServer();
 
 const io = new Server(httpServer, {
   cors: {
-    origin: [process.env.FRONTEND_ORIGIN || "http://localhost:5173"],
+    origin: [config.frontendOrigin],
     credentials: true,
   },
 });
@@ -20,7 +23,7 @@ const userSocketMap = new Map();
 io.use((socket, next) => {
   const userId = getSocketUserId(
     socket.handshake.auth?.token,
-    process.env.JWT_SECRET,
+    config.jwtSecret,
   );
   if (!userId) return next(new Error("unauthorized"));
 

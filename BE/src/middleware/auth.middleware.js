@@ -1,5 +1,8 @@
 import jwt from "jsonwebtoken";
+import { getConfig } from "../config.js";
 import { supabase } from "../lib/db.js";
+
+const config = getConfig();
 
 export const protectRoute = async (c, next) => {
   try {
@@ -17,7 +20,7 @@ export const protectRoute = async (c, next) => {
       );
     }
 
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    const decoded = jwt.verify(token, config.jwtSecret);
 
     if (!decoded) {
       return c.json(

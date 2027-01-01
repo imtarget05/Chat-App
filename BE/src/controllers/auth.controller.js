@@ -1,9 +1,11 @@
 import { OAuth2Client } from "google-auth-library";
+import { getConfig } from "../config.js";
 import { supabase } from "../lib/db.js";
 import { generateToken } from "../lib/utils.js";
 import cloudinary from "../lib/cloudinary.js";
 
-const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
+const config = getConfig();
+const googleClient = new OAuth2Client(config.googleClientId);
 
 export const googleAuth = async (c) => {
   try {
@@ -16,7 +18,7 @@ export const googleAuth = async (c) => {
     // Verify Google ID token
     const ticket = await googleClient.verifyIdToken({
       idToken: credential,
-      audience: process.env.GOOGLE_CLIENT_ID,
+      audience: config.googleClientId,
     });
 
     const payload = ticket.getPayload();

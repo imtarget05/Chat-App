@@ -7,12 +7,14 @@
 - Branch: `feature/case-study/authenticated-delivery`
 - Implementation commit: `62bd845a8928fdf94c5f43ced5fe1547ddd1818f`
 - Scope: authenticated Socket.IO identity, retry-safe message IDs, payload
-  validation, environment-file hygiene, and evidence docs.
+  validation, environment-file hygiene, fail-closed startup configuration,
+  and evidence docs.
 
 ## Files changed
 
 - `BE/.env` removed from version control (local file intentionally preserved).
 - `BE/.env.example`, `BE/package.json`, `BE/supabase-schema.sql`
+- `BE/src/config.js`, `BE/test/config.test.js`
 - `BE/migrations/20270101_message_idempotency.sql`
 - `BE/src/controllers/message.controller.js`, `BE/src/lib/socket.js`,
   `BE/src/lib/message-validation.js`, `BE/src/lib/socket-auth.js`,
@@ -25,7 +27,9 @@
 
 ## Verification
 
-- `cd BE && npm test`: **4 passed**.
+- `cd BE && npm test`: **8 passed**.
+- Synthetic startup regression: missing required configuration exits
+  non-zero before database/client startup.
 - `node --check` on the Node message controller, Socket.IO server, and Worker:
   passed.
 - `cd BE && npx wrangler deploy --dry-run`: passed; bundle produced, no deploy.
@@ -40,9 +44,13 @@
 ## Security follow-up
 
 A local environment file had been tracked, and the checked-in sample included
-credential-shaped values. The local file is now untracked and remains on disk;
-the example contains placeholders. This branch does not rewrite Git history.
-Rotate any credentials that were committed and review provider access logs.
+credential-shaped values. The topic-tip tree does not track `BE/.env`;
+`BE/.env` is ignored and the example contains placeholders. The
+fail-closed startup validator rejects missing values, placeholder values,
+weak JWT secrets, invalid URLs, and invalid ports. Existing remote `main`
+history still contains the older tracked file; this branch does not rewrite
+that history. Credentials that were committed must be rotated through their
+provider and removed from history in an authorized follow-up.
 
 ## Blockers and next actions
 
