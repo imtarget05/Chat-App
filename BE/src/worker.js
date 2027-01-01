@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { createClient } from "@supabase/supabase-js";
 import { SignJWT, jwtVerify } from "jose";
+import { isUuid, validateMessagePayload } from "./lib/message-validation.js";
 
 const app = new Hono();
 
@@ -233,6 +234,9 @@ async function getUsersForSidebar(c) {
 async function getMessages(c) {
   try {
     const userToChatId = c.req.param("id");
+    if (!isUuid(userToChatId)) {
+      return c.json({ message: "Invalid recipient" }, 400);
+    }
     const myId = c.get("user")._id;
     const db = getSupabase(c.env);
 
@@ -246,6 +250,7 @@ async function getMessages(c) {
 
     const transformed = (messages || []).map((msg) => ({
       _id: msg.id,
+      clientMessageId: msg.client_message_id,
       senderId: msg.sender_id,
       receiverId: msg.receiver_id,
       text: msg.text,
@@ -263,12 +268,61 @@ async function getMessages(c) {
 
 async function sendMessage(c) {
   try {
-    const { text, image } = await c.req.json();
     const receiverId = c.req.param("id");
+    if (!isUuid(receiverId)) {
+      return c.json({ message: "Invalid recipient" }, 400);
+    }
     const senderId = c.get("user")._id;
     const db = getSupabase(c.env);
 
-    let imageUrl;
+    let body;
+    try {
+      body = await c.req.json();
+    } catch {
+      return c.json({ message: "Invalid message payload" }, 400);
+    }
+
+    const validation = await validateMessagePayload(body, receiverId);
+    if (!validation.ok) {
+      return c.json({ message: validation.message }, validation.status);
+    }
+    const { text, image, clientMessageId, payloadHash } = validation.value;
+
+    const findReplay = async () => {
+      const { data, error } = await db
+        .from("messages")
+        .select("*")
+        .eq("sender_id", senderId)
+        .eq("client_message_id", clientMessageId)
+        .maybeSingle();
+      if (error) return { error };
+      if (!data) return { data: null };
+      if (data.payload_hash !== payloadHash) return { conflict: true };
+      return { data };
+    };
+
+    const replay = await findReplay();
+    if (replay.error) {
+      console.error("Error checking message replay:", replay.error.code);
+      return c.json({ error: "Internal server error" }, 500);
+    }
+    if (replay.conflict) {
+      return c.json({ message: "Message ID was already used" }, 409);
+    }
+    if (replay.data) {
+      return c.json({
+        _id: replay.data.id,
+        clientMessageId: replay.data.client_message_id,
+        senderId: replay.data.sender_id,
+        receiverId: replay.data.receiver_id,
+        text: replay.data.text,
+        image: replay.data.image,
+        createdAt: replay.data.created_at,
+        updatedAt: replay.data.updated_at,
+      });
+    }
+
+    let imageUrl = null;
     if (image) {
       // Upload to Cloudinary via REST API (Workers-compatible)
       const formData = new FormData();
@@ -280,23 +334,59 @@ async function sendMessage(c) {
         method: "POST",
         body: formData,
       });
+      if (!uploadRes.ok) {
+        return c.json({ message: "Image upload failed" }, 502);
+      }
       const uploadData = await uploadRes.json();
+      if (typeof uploadData.secure_url !== "string") {
+        return c.json({ message: "Image upload failed" }, 502);
+      }
       imageUrl = uploadData.secure_url;
     }
 
-    const { data: newMessage } = await db
+    const { data: newMessage, error } = await db
       .from("messages")
       .insert({
         sender_id: senderId,
         receiver_id: receiverId,
+        client_message_id: clientMessageId,
+        payload_hash: payloadHash,
         text: text || null,
         image: imageUrl || null,
       })
       .select()
       .single();
 
+    if (error?.code === "23505") {
+      const concurrentReplay = await findReplay();
+      if (concurrentReplay.error) {
+        console.error("Error checking concurrent message replay:", concurrentReplay.error.code);
+        return c.json({ error: "Internal server error" }, 500);
+      }
+      if (concurrentReplay.conflict) {
+        return c.json({ message: "Message ID was already used" }, 409);
+      }
+      if (concurrentReplay.data) {
+        return c.json({
+          _id: concurrentReplay.data.id,
+          clientMessageId: concurrentReplay.data.client_message_id,
+          senderId: concurrentReplay.data.sender_id,
+          receiverId: concurrentReplay.data.receiver_id,
+          text: concurrentReplay.data.text,
+          image: concurrentReplay.data.image,
+          createdAt: concurrentReplay.data.created_at,
+          updatedAt: concurrentReplay.data.updated_at,
+        });
+      }
+    }
+    if (error || !newMessage) {
+      console.error("Error inserting message:", error?.code);
+      return c.json({ error: "Internal server error" }, 500);
+    }
+
     const transformed = {
       _id: newMessage.id,
+      clientMessageId: newMessage.client_message_id,
       senderId: newMessage.sender_id,
       receiverId: newMessage.receiver_id,
       text: newMessage.text,

@@ -7,12 +7,20 @@ const MessageInput = () => {
   const [text, setText] = useState("");
   const [imagePreview, setImagePreview] = useState(null);
   const fileInputRef = useRef(null);
-  const { sendMessage } = useChatStore();
+  const pendingMessageRef = useRef(null);
+  const { selectedUser, sendMessage } = useChatStore();
 
   const handleImageChange = (e) => {
     const file = e.target.files[0];
-    if (!file.type.startsWith("image/")) {
-      toast.error("Please select an image file");
+    if (!file) return;
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      toast.error("Please select a JPEG, PNG, or WebP image");
+      e.target.value = "";
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error("Images must be 5 MB or smaller");
+      e.target.value = "";
       return;
     }
 
@@ -33,16 +41,31 @@ const MessageInput = () => {
     if (!text.trim() && !imagePreview) return;
 
     try {
+      const normalizedText = text.trim();
+      const fingerprint = JSON.stringify([
+        selectedUser?._id,
+        normalizedText,
+        imagePreview,
+      ]);
+      if (pendingMessageRef.current?.fingerprint !== fingerprint) {
+        pendingMessageRef.current = {
+          fingerprint,
+          id: crypto.randomUUID(),
+        };
+      }
+
       await sendMessage({
-        text: text.trim(),
+        clientMessageId: pendingMessageRef.current.id,
+        text: normalizedText,
         image: imagePreview,
       });
 
+      pendingMessageRef.current = null;
       setText("");
       setImagePreview(null);
       if (fileInputRef.current) fileInputRef.current.value = "";
     } catch (error) {
-      console.error("Failed to send message:", error);
+      console.error("Failed to send message");
     }
   };
 
@@ -78,7 +101,7 @@ const MessageInput = () => {
           />
           <input
             type="file"
-            accept="image/*"
+            accept="image/jpeg,image/png,image/webp"
             className="hidden"
             ref={fileInputRef}
             onChange={handleImageChange}
