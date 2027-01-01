@@ -5,7 +5,7 @@
 - Repository: https://github.com/imtarget05/Chat-App
 - Base SHA: `9d666cb03fe9ac531e4abbeb4cfdf8afd58d16c0`
 - Branch: `feature/case-study/authenticated-delivery`
-- Commit: pending final verification and local commit
+- Implementation commit: `62bd845a8928fdf94c5f43ced5fe1547ddd1818f`
 - Scope: authenticated Socket.IO identity, retry-safe message IDs, payload
   validation, environment-file hygiene, and evidence docs.
 
