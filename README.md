@@ -56,9 +56,11 @@ Configure its secrets with Wrangler; do not put production credentials in
 ## Verification
 
 From `BE/`, run `npm test` for fail-closed configuration,
-payload-validation, and socket-token tests. The Node API and Cloudflare Worker
-share message validation and idempotency behavior. Tests use synthetic values
-and do not require database, Cloudinary, Google, or Cloudflare credentials.
+payload-validation, and authentication tests. A focused offline regression also
+confirms malformed, expired, and identity-less HTTP bearer tokens return `401`.
+The Node API and Cloudflare Worker share message validation and idempotency
+behavior. Tests use synthetic values and do not require database, Cloudinary,
+Google, or Cloudflare credentials.
 
 ## Limitations and security notes
 
@@ -72,6 +74,10 @@ and do not require database, Cloudinary, Google, or Cloudflare credentials.
   transactional.
 - Existing JWTs are still stored by the frontend in `localStorage`; migrating
   the existing auth contract to cookie-only sessions is outside this change.
+- The Node API sets `Secure`, `HttpOnly`, and `SameSite=Strict` on its JWT
+  cookie and matching logout deletion. Logout expires the browser cookie but
+  does not revoke an already copied stateless bearer JWT before its seven-day
+  expiry; server-side session revocation remains a separate design task.
 - `BE/.env` is ignored by Git and is absent from the current topic-tip tree.
   The sample file contains placeholders only. Existing remote `main` history
   still contains a previously tracked environment file; this branch does not

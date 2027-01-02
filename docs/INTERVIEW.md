@@ -28,9 +28,22 @@ delivery requires a separately configured Node endpoint.
 
 ## Evidence and open work
 
-- Focused backend suite: 4 passed.
+- Previous focused backend suite: 4 passed.
+- HTTP token boundary follow-up: malformed, expired, and identity-less bearer
+  tokens return `401`; combined focused HTTP/socket token tests: 3 passed.
+- Cookie failure-path follow-up: issuance and logout deletion both carry
+  `Secure`, `HttpOnly`, `SameSite=Strict`, and `Path=/`; focused test: 1 passed.
 - API/worker JavaScript syntax checks: passed.
 - Live Supabase migration, parallel HTTP requests, Cloudinary upload, browser
   reconnect, and deployed Socket.IO: not run.
 - Frontend build depends on successful installation of its lockfile
   dependencies; capture the final result in `HANDOFF.md`.
+
+The token middleware maps malformed/expired JWT verification errors to
+`401 Unauthorized` and rejects missing `userId` claims before database access.
+The test uses synthetic environment values and an in-memory Hono request; it
+does not prove live session revocation or browser cookie behavior.
+
+The Node API's logout route expires the browser cookie, but a copied bearer JWT
+remains cryptographically valid until expiry because there is no server-side
+revocation store. This was not changed here.

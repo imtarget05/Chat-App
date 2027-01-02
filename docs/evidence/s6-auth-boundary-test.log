@@ -1,0 +1,66 @@
+Chat-App S6 local auth boundary evidence
+HEAD: c592294f0ab80f5206af835a6a051af8e2c2c0d9
+Environment: synthetic test values; DOTENV_CONFIG_PATH=/dev/null; no external service calls
+
+RED
+$ cd BE && node --test test/auth-middleware.test.js
+✖ malformed, expired, and identity-less bearer tokens return 401
+ℹ tests 1
+ℹ pass 0
+ℹ fail 1
+AssertionError: expected HTTP 401, received HTTP 500 for malformed JWT
+
+GREEN
+$ cd BE && node --test test/auth-middleware.test.js test/socket-auth.test.js
+✔ malformed, expired, and identity-less bearer tokens return 401 (9.914417ms)
+✔ socket identity comes only from a valid signed token (3.900875ms)
+✔ tokens without a user identity are rejected (0.33475ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 196.852208
+
+COOKIE FLAGS RED (sanitized; generated JWT value redacted)
+$ cd BE && node --test test/auth-cookie.test.js
+✖ issued and cleared auth cookies include Secure and matching scope flags (52.438792ms)
+ℹ tests 1
+ℹ pass 0
+ℹ fail 1
+AssertionError: issued JWT cookie did not include the Secure attribute
+
+COOKIE FLAGS GREEN
+$ cd BE && node --test test/auth-cookie.test.js
+✔ issued and cleared auth cookies include Secure and matching scope flags (10.439792ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 417.513875
+
+No full backend suite, browser flow, live Supabase, or deployment was run.
+
+Candidate commit verification
+Candidate commit: 286132a7a9bdd460fc746365dab0ddf3e71e9b6
+Branch: feature/case-study/authenticated-delivery (non-main topic branch)
+Scope: BE/src/controllers/auth.controller.js, BE/src/lib/utils.js,
+BE/src/middleware/auth.middleware.js, BE/test/auth-cookie.test.js,
+BE/test/auth-middleware.test.js
+
+$ cd BE && node --test test/auth-middleware.test.js test/socket-auth.test.js test/auth-cookie.test.js
+✔ issued and cleared auth cookies include Secure and matching scope flags
+✔ malformed, expired, and identity-less bearer tokens return 401
+✔ socket identity comes only from a valid signed token
+✔ tokens without a user identity are rejected
+ℹ tests 4
+ℹ pass 4
+ℹ fail 0
+ℹ duration_ms 348.677666
+
+No live provider, Supabase, browser, or external service was used.
