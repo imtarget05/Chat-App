@@ -108,7 +108,7 @@ export const logout = (c) => {
   try {
     c.header(
       "Set-Cookie",
-      `jwt=; Max-Age=0; HttpOnly; SameSite=Strict; Path=/`
+      `jwt=; Max-Age=0; HttpOnly; Secure; SameSite=Strict; Path=/`
     );
     return c.json({ message: "Logged out successfully" });
   } catch (error) {
